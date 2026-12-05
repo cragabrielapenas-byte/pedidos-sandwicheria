@@ -95,6 +95,8 @@ h2{font-family:var(--f-display);font-size:26px;margin:0;text-transform:uppercase
 .plan-qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}
 .plan-note{font-size:12px;color:var(--muted)}
 .plan-warn{font-size:13px;color:var(--danger);font-weight:600}
+.plan-dup{display:flex;flex-direction:column;gap:8px;border:2px solid var(--parcial);background:#fff4e6;border-radius:12px;padding:14px 16px;font-size:14px}
+.plan-dup>b{font-size:16px;color:#9a4d00}
 details.plan-det summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}
 .row{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -745,7 +747,42 @@ function renderPlan(){
   }));
   actualizarBoton();
   $("plan-no").onclick=()=>{plan=null;renderPlan();};
-  $("plan-ok").onclick=e=>enviarPlan(e.currentTarget);
+  $("plan-ok").onclick=async e=>{
+    const b=e.currentTarget;b.disabled=true;
+    // antes de enviar, se mira en la base si hoy ya salió una planilla
+    const {data,error}=await sb.from("sw_pedidos").select("*").eq("anulado",false).eq("fecha_envio",fechaISO());
+    b.disabled=false;
+    const prev=error?[]:planillasPrevias(data);
+    if(prev.length)avisoDuplicado(prev);else enviarPlan(b);
+  };
+}
+// Planilla ya enviada hoy: pedidos de los clientes de la planilla que salieron juntos en un mismo envío (misma hora exacta)
+function planillasPrevias(deHoy){
+  const ids=new Set(plan.peds.map(cliPlan).filter(Boolean).map(c=>c.id));
+  const cand=deHoy.filter(p=>ids.has(p.cliente_id));
+  const n={};cand.forEach(p=>n[p.enviado_at]=(n[p.enviado_at]||0)+1);
+  return cand.filter(p=>n[p.enviado_at]>1);
+}
+function avisoDuplicado(prev){
+  const iniciados=prev.filter(p=>p.estado!=="nuevo"||hechos(p).length);
+  const horas=[...new Set(prev.map(p=>hora(p.enviado_at)))].join(" y ");
+  $("plan-res").querySelector(".row-foot").outerHTML=`<div class="plan-dup">
+    <b>⚠️ Hoy ya se mandó la planilla (${horas})</b>
+    <div>Pedidos que ya están en producción: ${prev.map(p=>esc(p.cliente)).join(" · ")}</div>
+    ${iniciados.length
+      ?`<div class="plan-warn">No se puede reemplazar: ya empezaron a preparar ${iniciados.map(p=>esc(p.cliente)).join(", ")}. Si es un pedido extra, usá "Sumar igual".</div>`
+      :`<div>¿Es una planilla corregida (reemplazar) o un pedido extra (sumar)?</div>`}
+    <div class="row-foot"><button class="btn ghost" id="dup-no">Cancelar</button><button class="btn ghost" id="dup-sumar">Sumar igual</button>${iniciados.length?"":`<button class="btn primary" id="dup-reemp">Reemplazar la anterior</button>`}</div>
+  </div>`;
+  $("dup-no").onclick=()=>renderPlan();
+  $("dup-sumar").onclick=e=>enviarPlan(e.currentTarget);
+  const r=$("dup-reemp");
+  if(r)r.onclick=async()=>{
+    r.disabled=true;r.textContent="Reemplazando…";
+    const {error}=await sb.from("sw_pedidos").update({anulado:true,updated_at:new Date().toISOString()}).in("id",prev.map(p=>p.id));
+    if(error){toast("No se pudo reemplazar. Probá de nuevo.");r.disabled=false;r.textContent="Reemplazar la anterior";return;}
+    enviarPlan(r);
+  };
 }
 async function enviarPlan(btn){
   const aEnviar=plan.peds.filter(p=>p.items.some(([,q])=>q>0));
