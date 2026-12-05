@@ -219,14 +219,23 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 .env-full .card{min-height:100%}
 .env-full .card .items{flex:1;justify-content:space-evenly}
 .env-full.grande .card{gap:6px;padding:12px 14px}
-.env-full.grande .card h3{font-size:34px}
+.env-full.grande .card h3{font-size:clamp(24px,4.2vh,34px)}
 .env-full.grande .card .falta{font-size:18px;padding:4px 10px}
 .env-full.grande .items{gap:2px}
-.env-full.grande .it{min-height:50px;padding:2px 8px 2px 2px}
-.env-full.grande .it b{font-size:44px;min-width:2.6ch;line-height:1}
-.env-full.grande .it .nom{font-size:25px}
-.env-full.grande .it .chk{width:38px;height:38px;font-size:22px}
+.env-full.grande .it{min-height:clamp(34px,6vh,50px);padding:2px 8px 2px 2px}
+.env-full.grande .it b{font-size:clamp(28px,5.4vh,44px);min-width:3ch;line-height:1}
+.env-full.grande .it .nom{font-size:clamp(17px,3vh,25px)}
+.env-full.grande .it .chk{width:clamp(30px,4.6vh,38px);height:clamp(30px,4.6vh,38px);font-size:22px}
 @media (max-width:900px){.env-full{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));min-height:0}.env-full .card{min-height:0}}
+/* Tablet vertical: los 3 supermercados siguen uno al lado del otro, sin tener que bajar */
+@media (max-width:900px) and (min-width:600px){
+  .env-full.grande{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;min-height:calc(100vh - 230px)}
+  .env-full.grande .card{min-height:100%;padding:10px 8px}
+  .env-full.grande .it{padding:2px 0}
+  .env-full.grande .it b{font-size:clamp(24px,4.4vw,40px);min-width:2.8ch}
+  .env-full.grande .it .nom{font-size:clamp(14px,2.3vw,22px)}
+  .env-full.grande .it .chk{width:28px;height:28px}
+}
 .env-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:10px}
 .env-st{font-family:var(--f-display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.03em;color:var(--s-env);margin:14px 0 10px}
 .ptile{background:#fff;border:2px solid var(--tab-line);border-top:12px solid var(--s-env);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;color:#141310;font:inherit;box-shadow:0 2px 6px rgba(20,19,16,.06)}
@@ -563,9 +572,11 @@ function renderHist(){
   $("days").querySelectorAll("button").forEach(b=>b.onclick=()=>{diaHist=+b.dataset.d;renderHist();});
   const lista=pedidos.filter(p=>p.fecha_envio===fechaISO(-diaHist));
   $("hsum").innerHTML=lista.length?Object.entries(SECTORES).map(([k,s])=>{const l=lista.filter(p=>secDe(p)===k);return `<span>${s.icono} <b>${l.length}</b> pedido${l.length===1?"":"s"} de ${s.nombre}</span>`;}).join(""):"";
-  const linea=p=>{const ev=[["Enviado",p.enviado_at,"env"],["Visto",p.visto_at,"vis"],["Preparando",p.prep_at,"prep"],["Parcial",p.parcial_at,"parcial"],["Listo",p.listo_at,"listo"]].filter(([,t])=>t);
+  // Pedidos marcados antes de guardar horarios: se usa la última actualización como hora de "listo"
+  const listoAt=p=>p.estado==="listo"?(p.listo_at||p.updated_at):null;
+  const linea=p=>{const ev=[["Enviado",p.enviado_at,"env"],["Visto",p.visto_at,"vis"],["Preparando",p.prep_at,"prep"],["Parcial",p.parcial_at,"parcial"],["Listo",listoAt(p),"listo"]].filter(([,t])=>t);
     return `<div class="tl">${ev.map(([n,t,c])=>`<span class="tl-e ${c}"><b>${n}</b> ${hora(t)}</span>`).join('<span class="tl-f">→</span>')}</div>`;};
-  $("hlist").innerHTML=lista.length?lista.map(p=>`<div class="hrow"><span class="time">${hora(p.enviado_at)}</span><span class="who">${esc(p.cliente)} ${stag(p)}</span><span class="chip ${claseEst(p)}">${etiqueta(p)}</span><span class="what">${esc(txtItems(p.items))}${esParcial(p)?` · falta ${esc(txtItems(faltan(p)))}`:""}${linea(p)}</span></div>`).join("")
+  $("hlist").innerHTML=lista.length?lista.map(p=>`<div class="hrow"><span class="time">${hora(p.enviado_at)}</span><span class="who">${esc(p.cliente)} ${stag(p)}</span><span class="chip ${claseEst(p)}">${etiqueta(p)}${listoAt(p)?` ${hora(listoAt(p))}`:""}</span><span class="what">${esc(txtItems(p.items))}${esParcial(p)?` · falta ${esc(txtItems(faltan(p)))}`:""}${linea(p)}</span></div>`).join("")
     :`<div class="hempty">Ese día no se pasaron pedidos.</div>`;
 }
 
@@ -628,14 +639,16 @@ document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
 // Lee las hojas "cargas disco", "cargas devoto" y "cargas fresh". En cada bloque de móvil toma:
 // - Sandwichería · PANADERÍA: BLA FIN y NEG FIN (primer par BLA/NEG con "FIN" debajo; el segundo es Rotisería) → pedido AZULES
 // - Sandwichería · moldes de 300 g: LACT, INTE y S.SAL → pedido "LACTALES <HOJA>"
-// - Envasado: VIE X8, TOR X4, TOR X6, SES X4, CAT X4, VIE X4, BRIO X4 → pedido "<HOJA>" (DISCO / DEVOTO / FRESH)
+// - Envasado: VIE X8, TOR X4, TOR X6, TORT X20 (suma de todas sus columnas), SES X4, CAT X4, VIE X4, BRIO X4 → pedido "<HOJA>" (DISCO / DEVOTO / FRESH)
 let plan=null;
 const nrm=v=>v==null?"":String(v).trim().toUpperCase();
 const sinEsp=v=>nrm(v).replace(/\s/g,"");
 const num=v=>typeof v==="number"&&isFinite(v)?v:0;
-const ENVASADO=[["VIEX8","VIE X8"],["TORX4","TORT X4"],["TORX6","TORT X6"],["SESX4","TORT SES X4"],["CATX4","CAT X4"],["VIEX4","VIE X4"],["BRIOX4","BRIO X4"]];
+const ENVASADO=[["VIEX8","VIE X8"],["TORX4","TORT X4"],["TORX6","TORT X6"],["TORTX20","TORT X20"],["SESX4","TORT SES X4"],["CATX4","CAT X4"],["VIEX4","VIE X4"],["BRIOX4","BRIO X4"]];
+// TORT X20 aparece en varias columnas por bloque (Panadería y Comedor): se suman todas
+const SUMA_COLS=["TORTX20"];
 // Orden de los productos de envasado en la tablet
-const ORDEN_ENV=["TORT X2","TORT X4","TORT X6","TORT SES X4","VIE X4","VIE X8","CAT X4","BRIO X4"];
+const ORDEN_ENV=["TORT X2","TORT X4","TORT X6","TORT X20","TORT SES X4","VIE X4","VIE X8","CAT X4","BRIO X4"];
 const SAND=["bla","neg","lact","inte","ssal"];
 const CAMPOS=[...SAND,...ENVASADO.map(([k])=>k)];
 function leerHoja(rows){
@@ -647,13 +660,16 @@ function leerHoja(rows){
     if(cb<0||cn<0){i++;continue;}
     const col={bla:cb,neg:cn,lact:nx.findIndex(v=>nrm(v)==="LACT"),inte:nx.findIndex(v=>nrm(v)==="INTE"),ssal:nx.findIndex(v=>sinEsp(v)==="S.SAL")};
     // columnas de envasado: rótulo arriba (VIE, TOR, BRI/BRIO…) + "X n" abajo; se toma la primera aparición
-    ENVASADO.forEach(([k])=>col[k]=-1);
-    r.forEach((v,j)=>{let key=sinEsp(v)+sinEsp(nx[j]);if(key==="BRIX4")key="BRIOX4";if(key in col&&col[key]<0&&ENVASADO.some(([e])=>e===key))col[key]=j;});
+    ENVASADO.forEach(([k])=>col[k]=SUMA_COLS.includes(k)?[]:-1);
+    r.forEach((v,j)=>{let key=sinEsp(v)+sinEsp(nx[j]);if(key==="BRIX4")key="BRIOX4";if(!(key in col)||!ENVASADO.some(([e])=>e===key))return;
+      if(Array.isArray(col[key]))col[key].push(j);else if(col[key]<0)col[key]=j;});
     let k=i+2;
     for(;k<rows.length;k++){
       const rr=rows[k]||[];
       if(rr.some(v=>nrm(v)==="PANADERIA"||nrm(v).startsWith("BLA")))break;
-      const vals={};CAMPOS.forEach(c=>vals[c]=col[c]>=0?rr[col[c]]:null);
+      const vals={};CAMPOS.forEach(c=>{
+        if(Array.isArray(col[c])){const ns=col[c].map(j=>rr[j]).filter(v=>typeof v==="number"&&isFinite(v));vals[c]=ns.length?ns.reduce((a,b)=>a+b,0):null;}
+        else vals[c]=col[c]>=0?rr[col[c]]:null;});
       if(!CAMPOS.some(c=>typeof vals[c]==="number"))continue;
       const d={lugar:String(nrm(rr[0])||nrm(r[0])||"—")};
       CAMPOS.forEach(c=>{d[c]=num(vals[c]);res[c]+=d[c];});
@@ -748,6 +764,10 @@ async function enviarPlan(btn){
     // clientes que falten: con su sector y sus productos asignados
     const faltanC=aEnviar.filter(p=>!cliPlan(p)).map(p=>({nombre:p.cliente,activo:true,sector:p.sector,productos:p.items.map(([n])=>pid(n)).filter(Boolean)}));
     if(faltanC.length){const {error}=await sb.from("sw_clientes").upsert(faltanC,{onConflict:"nombre"});if(error)throw error;}
+    // clientes que ya existían: sumarles los productos nuevos de la planilla (ej. TORT X20) para la carga manual
+    for(const p of aEnviar){const c=cliPlan(p);if(!c||!Array.isArray(c.productos)||!c.productos.length)continue;
+      const nuevos=p.items.map(([n])=>pid(n)).filter(id=>id&&!c.productos.includes(id));
+      if(nuevos.length)await sb.from("sw_clientes").update({productos:[...c.productos,...nuevos]}).eq("id",c.id);}
     const {data:clis,error:e2}=await sb.from("sw_clientes").select("*").eq("activo",true);if(e2)throw e2;
     clientes=clis;
     const filas=aEnviar.map(p=>{const c=cliPlan(p);if(!c)throw new Error("cliente");return {cliente_id:c.id,cliente:c.nombre,fecha_envio:fechaISO(),sector:p.sector,
