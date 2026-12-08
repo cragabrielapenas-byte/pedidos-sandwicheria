@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PRUEBA · Envasado y Sandwichería · Amsterdam</title>
+<title>Envasado y Sandwichería · Amsterdam</title>
 
 <meta name="theme-color" content="#b8561c">
 <link rel="icon" href="icon-192.png">
@@ -933,6 +933,8 @@ function tarjeta(p,hoy){
     const items_listos=p.items.map(i=>i.producto).filter(x=>set.has(x));
     const completo=items_listos.length===p.items.length;
     const estado=completo?"listo":"prep";
+    // Si con este toque se completa el pedido, se pregunta igual "¿Cómo quedó?" (por si algo salió incompleto)
+    if(completo&&p.estado!=="listo")return abrirCierre(p);
     const cant_hechas={...parc(p)};delete cant_hechas[nombre];
     guardarPedido(p,{items_listos,cant_hechas,estado,visto:true},completo?"Listo: "+p.cliente:(p.estado==="listo"?"Devuelto a Preparando: "+p.cliente:null));
   });
