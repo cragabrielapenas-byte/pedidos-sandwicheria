@@ -282,6 +282,29 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 .it.ok .nom,.it.ok b{text-decoration:line-through;text-decoration-thickness:3px}
 .it.ok .chk{background:var(--listo);border-color:var(--listo)}
 .it b{font-size:42px;min-width:2.2ch;text-align:right}
+.it.parc{background:#fff1e0;border-color:var(--parcial)}
+.it.parc b{color:#b35a00}
+.it .nom small{display:block;font-family:var(--f-body,inherit);font-size:14px;font-weight:700;letter-spacing:.02em;color:#b35a00;text-transform:none;margin-top:2px}
+.card.parcial .it:not(.ok){border-color:var(--parcial)}
+.ci-ov{position:fixed;inset:0;z-index:50;background:rgba(20,19,16,.6);display:grid;place-items:center;padding:16px}
+.ci-ov[hidden]{display:none}
+.ci-box{background:#fff;border-radius:20px;padding:24px;width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:14px;color:#141310}
+.ci-box h2{margin:0;font-family:var(--f-display);font-size:36px;text-transform:uppercase;line-height:1.05}
+.ci-cli{font-family:var(--f-display);font-weight:800;font-size:22px;text-transform:uppercase;color:var(--muted)}
+.ci-help{margin:-6px 0 0;font-size:17px;font-weight:600;color:var(--muted)}
+.ci-big{border:0;border-radius:16px;min-height:88px;font-family:var(--f-display);font-weight:800;font-size:34px;letter-spacing:.02em;color:#fff;cursor:pointer}
+.ci-big.ok{background:var(--listo)}.ci-big.falta{background:var(--parcial)}
+.ci-sec{border:2px solid var(--tab-line);background:#fff;border-radius:12px;min-height:56px;font-size:20px;font-weight:700;cursor:pointer;color:#141310}
+.ci-rows{display:flex;flex-direction:column;gap:12px}
+.ci-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 110px 64px;gap:10px;align-items:center;padding:10px;border:2px solid var(--tab-line);border-radius:14px}
+.ci-row.baja{border-color:var(--parcial);background:#fff1e0}
+.ci-nom{font-family:var(--f-display);font-weight:800;font-size:26px;text-transform:uppercase;line-height:1.05}
+.ci-nom small{display:block;font-family:inherit;font-size:15px;font-weight:600;color:var(--muted);text-transform:none}
+.ci-pm{height:64px;border-radius:14px;border:2px solid #141310;background:#fff;font-size:40px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation;user-select:none;color:#141310}
+.ci-in{height:64px;width:100%;border:2px solid var(--tab-line);border-radius:12px;text-align:center;font-family:var(--f-display);font-size:38px;font-weight:800;color:#141310}
+.ci-foot{position:sticky;bottom:-24px;background:#fff;margin:0 -24px -24px;padding:12px 24px 24px;display:flex;flex-direction:column;gap:10px;border-top:2px solid var(--tab-line)}
+.ci-res{font-size:20px;font-weight:800;color:#b35a00;min-height:1.4em}
+@media (max-width:520px){.ci-row{grid-template-columns:56px 1fr 56px}.ci-nom{grid-column:1/-1}}
 .state{margin-top:auto;display:flex;justify-content:space-between;font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .state .st{color:#141310}
 .empty{grid-column:1/-1;color:var(--muted);font-size:20px;padding:40px 0;text-align:center}
@@ -370,6 +393,7 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
     </div>
   </div>
 </div>
+<div class="ci-ov" id="cierre" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -387,8 +411,11 @@ const secDe=x=>(x&&x.sector)||"sandwicheria";
 const stag=x=>{const s=SECTORES[secDe(x)];return `<span class="stag ${s.css}">${s.nombre}</span>`;};
 // Productos ya preparados de un pedido (preparación parcial)
 const hechos=p=>Array.isArray(p.items_listos)?p.items_listos:[];
-const faltan=p=>p.items.filter(i=>!hechos(p).includes(i.producto));
-const esParcial=p=>p.estado!=="listo"&&p.items.some(i=>hechos(p).includes(i.producto));
+// Cantidades hechas de un producto que quedó incompleto (ej. 100 de 150 VIE X8)
+const parc=p=>(p.cant_hechas&&typeof p.cant_hechas==="object")?p.cant_hechas:{};
+const hechasDe=(p,i)=>hechos(p).includes(i.producto)?i.cantidad:Math.min(+parc(p)[i.producto]||0,i.cantidad);
+const faltan=p=>p.items.filter(i=>hechasDe(p,i)<i.cantidad).map(i=>({...i,cantidad:i.cantidad-hechasDe(p,i)}));
+const esParcial=p=>p.estado!=="listo"&&p.items.some(i=>hechasDe(p,i)>0);
 const claseEst=p=>esParcial(p)?"parcial":p.estado;
 const etiqueta=p=>esParcial(p)?"Parcial":ESTADOS[p.estado];
 let clientes=[], productos=[], pedidos=[];        // pedidos = últimos 3 días
@@ -555,7 +582,8 @@ async function guardarEdicion(id,btn){
   btn.disabled=true;btn.textContent="Guardando…";
   const antes={};p.items.forEach(i=>antes[i.producto]=i.cantidad);
   const items_listos=items.filter(i=>hechos(p).includes(i.producto)&&antes[i.producto]===i.cantidad).map(i=>i.producto);
-  const {error}=await sb.from("sw_pedidos").update({items,items_listos,modificado:true,visto:false,estado:p.estado==="listo"?"prep":p.estado,updated_at:new Date().toISOString()}).eq("id",id);
+  const cant_hechas=Object.fromEntries(Object.entries(parc(p)).filter(([k])=>items.some(i=>i.producto===k&&antes[k]===i.cantidad)));
+  const {error}=await sb.from("sw_pedidos").update({items,items_listos,cant_hechas,modificado:true,visto:false,estado:p.estado==="listo"?"prep":p.estado,updated_at:new Date().toISOString()}).eq("id",id);
   if(error){toast("No se pudo guardar. Probá de nuevo.");btn.disabled=false;btn.textContent="Guardar cambios";return;}
   editId=null;document.activeElement?.blur();toast("Pedido actualizado: "+p.cliente);cargar();
 }
@@ -822,7 +850,7 @@ function sellos(p,upd){
   const now=new Date().toISOString(),s={};
   if(upd.visto&&!p.visto_at)s.visto_at=now;
   if(upd.estado==="prep"&&!p.prep_at)s.prep_at=now;
-  if(upd.items_listos&&upd.items_listos.length&&upd.estado!=="listo"&&!p.parcial_at)s.parcial_at=now;
+  if(((upd.items_listos&&upd.items_listos.length)||(upd.cant_hechas&&Object.keys(upd.cant_hechas).length))&&upd.estado!=="listo"&&!p.parcial_at)s.parcial_at=now;
   if(upd.estado==="listo"){s.listo_at=now;if(!p.prep_at)s.prep_at=now;if(!p.visto_at)s.visto_at=now;}
   if(upd.estado&&upd.estado!=="listo"&&p.listo_at)s.listo_at=null;
   return s;
@@ -833,6 +861,52 @@ async function guardarPedido(p,upd,msg){
   const {error}=await sb.from("sw_pedidos").update({...upd,updated_at:new Date().toISOString()}).eq("id",p.id);
   if(error){toast("No se pudo guardar el cambio");cargar();}
 }
+// Al pasar un pedido a Listo: ¿salió completo o faltó algo? (pantalla grande, botones grandes)
+function abrirCierre(p){
+  const ov=$("cierre"),cant={};
+  p.items.forEach(i=>cant[i.producto]=i.cantidad);
+  const paso=(html)=>{ov.innerHTML=`<div class="ci-box">${html}</div>`;ov.hidden=false;};
+  const cerrar=()=>{ov.hidden=true;ov.innerHTML="";};
+  const completo=()=>{cerrar();guardarPedido(p,{estado:"listo",items_listos:p.items.map(i=>i.producto),cant_hechas:{},visto:true},"Listo: "+p.cliente);};
+  const resumen=()=>{const f=p.items.filter(i=>cant[i.producto]<i.cantidad);
+    return f.length?"Faltan: "+f.map(i=>`${i.cantidad-cant[i.producto]} ${i.producto}`).join(" · "):"No falta nada";};
+  const pregunta=()=>{paso(`<div class="ci-cli">${esc(p.cliente)}</div><h2>¿Cómo quedó el pedido?</h2>
+      <button class="ci-big ok" id="ci-ok">✓ PEDIDO COMPLETO</button>
+      <button class="ci-big falta" id="ci-falta">⚠ FALTÓ ALGO</button>
+      <button class="ci-sec" id="ci-x">Cancelar</button>`);
+    $("ci-ok").onclick=completo;$("ci-falta").onclick=lista;$("ci-x").onclick=cerrar;};
+  const lista=()=>{paso(`<div class="ci-cli">${esc(p.cliente)}</div><h2>¿Cuánto quedó hecho?</h2>
+      <p class="ci-help">Bajá solo lo que no se pudo completar.</p>
+      <div class="ci-rows">${p.items.map((i,n)=>`<div class="ci-row" data-n="${n}"><div class="ci-nom">${esc(i.producto)}<small>pedido: ${i.cantidad}</small></div>
+        <button class="ci-pm" data-d="-1" aria-label="Menos">−</button><input class="ci-in" type="number" inputmode="numeric" min="0" max="${i.cantidad}" value="${cant[i.producto]}" aria-label="Hechas de ${esc(i.producto)}"><button class="ci-pm" data-d="1" aria-label="Más">+</button></div>`).join("")}</div>
+      <div class="ci-foot"><div class="ci-res" id="ci-res"></div>
+      <button class="ci-big falta" id="ci-save">Guardar</button>
+      <button class="ci-sec" id="ci-back">Volver</button></div>`);
+    const pintar=()=>{$("ci-res").textContent=resumen();
+      ov.querySelectorAll(".ci-row").forEach(r=>{const i=p.items[+r.dataset.n];r.classList.toggle("baja",cant[i.producto]<i.cantidad);});};
+    ov.querySelectorAll(".ci-row").forEach(r=>{
+      const i=p.items[+r.dataset.n],inp=r.querySelector(".ci-in"),paso=i.cantidad>20?5:1;
+      const fijar=v=>{v=Math.max(0,Math.min(i.cantidad,Math.round(+v||0)));cant[i.producto]=v;inp.value=v;pintar();};
+      inp.oninput=()=>{if(inp.value!=="")fijar(inp.value);};
+      inp.onblur=()=>fijar(inp.value);
+      r.querySelectorAll(".ci-pm").forEach(b=>{let t=null,iv=null;
+        const uno=()=>fijar(cant[i.producto]+ (+b.dataset.d)*paso);
+        const parar=()=>{clearTimeout(t);clearInterval(iv);};
+        b.onpointerdown=e=>{e.preventDefault();uno();t=setTimeout(()=>{iv=setInterval(uno,120);},450);};
+        b.onpointerup=b.onpointerleave=b.onpointercancel=parar;
+      });
+    });
+    pintar();
+    $("ci-back").onclick=pregunta;
+    $("ci-save").onclick=()=>{
+      const items_listos=p.items.filter(i=>cant[i.producto]>=i.cantidad).map(i=>i.producto);
+      if(items_listos.length===p.items.length)return completo();
+      const cant_hechas=Object.fromEntries(p.items.filter(i=>cant[i.producto]>0&&cant[i.producto]<i.cantidad).map(i=>[i.producto,cant[i.producto]]));
+      cerrar();guardarPedido(p,{estado:"prep",items_listos,cant_hechas,visto:true},"Parcial: "+p.cliente);
+    };
+  };
+  pregunta();
+}
 function tarjeta(p,hoy){
   const card=document.createElement("div");
   card.className="card "+claseEst(p)+(nrm(p.cliente).startsWith("LACTALES")?" lactal":"")+(p.visto?"":" flash");
@@ -842,7 +916,8 @@ function tarjeta(p,hoy){
     ${p.modificado?`<span class="mod${p.visto?" seen":""}">${p.visto?"Editado":"⚠ Modificado"}</span>`:""}
     ${esParcial(p)?`<span class="falta">Parcial · falta ${f.length}</span>`:""}
     <h3>${esc(p.cliente)}</h3>
-    <div class="items">${p.items.map((i,n)=>`<button class="it${h.includes(i.producto)?" ok":""}" data-n="${n}" aria-pressed="${h.includes(i.producto)}"><b>${i.cantidad}</b><span class="nom">${esc(i.producto)}</span><span class="chk">${h.includes(i.producto)?"✓":""}</span></button>`).join("")}</div>
+    <div class="items">${p.items.map((i,n)=>{const ok=h.includes(i.producto),hh=hechasDe(p,i),pa=!ok&&hh>0;
+      return `<button class="it${ok?" ok":""}${pa?" parc":""}" data-n="${n}" aria-pressed="${ok}"><b>${pa?i.cantidad-hh:i.cantidad}</b><span class="nom">${esc(i.producto)}${pa?`<small>faltan · hechas ${hh} de ${i.cantidad}</small>`:""}</span><span class="chk">${ok?"✓":""}</span></button>`}).join("")}</div>
     <div class="state"><span class="st">● ${etiqueta(p)}</span><span>${hora(p.enviado_at)}</span></div>`;
   // Tocar un producto: marcarlo como hecho (o desmarcarlo)
   card.querySelectorAll(".it").forEach(b=>b.onclick=e=>{
@@ -852,14 +927,15 @@ function tarjeta(p,hoy){
     const items_listos=p.items.map(i=>i.producto).filter(x=>set.has(x));
     const completo=items_listos.length===p.items.length;
     const estado=completo?"listo":"prep";
-    guardarPedido(p,{items_listos,estado,visto:true},completo?"Listo: "+p.cliente:(p.estado==="listo"?"Devuelto a Preparando: "+p.cliente:null));
+    const cant_hechas={...parc(p)};delete cant_hechas[nombre];
+    guardarPedido(p,{items_listos,cant_hechas,estado,visto:true},completo?"Listo: "+p.cliente:(p.estado==="listo"?"Devuelto a Preparando: "+p.cliente:null));
   });
   // Tocar la tarjeta: Nuevo → Preparando → Listo (todo)
   const avanzar=()=>{
     if(!p.visto)return guardarPedido(p,{visto:true});
     if(p.estado==="nuevo")return guardarPedido(p,{estado:"prep"});
-    if(p.estado==="prep")return guardarPedido(p,{estado:"listo",items_listos:p.items.map(i=>i.producto)},"Listo: "+p.cliente);
-    guardarPedido(p,{estado:"prep",items_listos:[]},"Devuelto a Preparando: "+p.cliente);
+    if(p.estado==="prep")return abrirCierre(p);
+    guardarPedido(p,{estado:"prep",items_listos:[],cant_hechas:{}},"Devuelto a Preparando: "+p.cliente);
   };
   card.onclick=avanzar;
   card.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target===card){e.preventDefault();avanzar();}};
