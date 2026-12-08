@@ -286,23 +286,24 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 .it.parc b{color:#b35a00}
 .it .nom small{display:block;font-family:var(--f-body,inherit);font-size:14px;font-weight:700;letter-spacing:.02em;color:#b35a00;text-transform:none;margin-top:2px}
 .card.parcial .it:not(.ok){border-color:var(--parcial)}
-.ci-ov{position:fixed;inset:0;z-index:50;background:rgba(20,19,16,.6);display:grid;place-items:center;padding:16px}
+/* sin "inset", min() ni gap en flex: las tablets viejas no los entienden */
+.ci-ov{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:500;background:rgba(20,19,16,.6);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
 .ci-ov[hidden]{display:none}
-.ci-box{background:#fff;border-radius:20px;padding:24px;width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;gap:14px;color:#141310}
+.ci-box{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:640px;max-height:calc(100vh - 32px);overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);grid-gap:14px;color:#141310;box-sizing:border-box;margin:auto}
 .ci-box h2{margin:0;font-family:var(--f-display);font-size:36px;text-transform:uppercase;line-height:1.05}
 .ci-cli{font-family:var(--f-display);font-weight:800;font-size:22px;text-transform:uppercase;color:var(--muted)}
 .ci-help{margin:-6px 0 0;font-size:17px;font-weight:600;color:var(--muted)}
-.ci-big{border:0;border-radius:16px;min-height:88px;font-family:var(--f-display);font-weight:800;font-size:34px;letter-spacing:.02em;color:#fff;cursor:pointer}
+.ci-big{width:100%;border:0;border-radius:16px;min-height:88px;font-family:var(--f-display);font-weight:800;font-size:34px;letter-spacing:.02em;color:#fff;cursor:pointer}
 .ci-big.ok{background:var(--listo)}.ci-big.falta{background:var(--parcial)}
-.ci-sec{border:2px solid var(--tab-line);background:#fff;border-radius:12px;min-height:56px;font-size:20px;font-weight:700;cursor:pointer;color:#141310}
-.ci-rows{display:flex;flex-direction:column;gap:12px}
-.ci-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 110px 64px;gap:10px;align-items:center;padding:10px;border:2px solid var(--tab-line);border-radius:14px}
+.ci-sec{width:100%;border:2px solid var(--tab-line);background:#fff;border-radius:12px;min-height:56px;font-size:20px;font-weight:700;cursor:pointer;color:#141310}
+.ci-rows{display:grid;grid-template-columns:minmax(0,1fr);grid-gap:12px}
+.ci-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 110px 64px;grid-gap:10px;align-items:center;padding:10px;border:2px solid var(--tab-line);border-radius:14px}
 .ci-row.baja{border-color:var(--parcial);background:#fff1e0}
 .ci-nom{font-family:var(--f-display);font-weight:800;font-size:26px;text-transform:uppercase;line-height:1.05}
 .ci-nom small{display:block;font-family:inherit;font-size:15px;font-weight:600;color:var(--muted);text-transform:none}
 .ci-pm{height:64px;border-radius:14px;border:2px solid #141310;background:#fff;font-size:40px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation;user-select:none;color:#141310}
-.ci-in{height:64px;width:100%;border:2px solid var(--tab-line);border-radius:12px;text-align:center;font-family:var(--f-display);font-size:38px;font-weight:800;color:#141310}
-.ci-foot{position:sticky;bottom:-24px;background:#fff;margin:0 -24px -24px;padding:12px 24px 24px;display:flex;flex-direction:column;gap:10px;border-top:2px solid var(--tab-line)}
+.ci-in{height:64px;width:100%;box-sizing:border-box;-moz-appearance:textfield;border:2px solid var(--tab-line);border-radius:12px;text-align:center;font-family:var(--f-display);font-size:38px;font-weight:800;color:#141310}
+.ci-foot{position:-webkit-sticky;position:sticky;bottom:-24px;background:#fff;margin:0 -24px -24px;padding:12px 24px 24px;display:grid;grid-template-columns:minmax(0,1fr);grid-gap:10px;border-top:2px solid var(--tab-line)}
 .ci-res{font-size:20px;font-weight:800;color:#b35a00;min-height:1.4em}
 @media (max-width:520px){.ci-row{grid-template-columns:56px 1fr 56px}.ci-nom{grid-column:1/-1}}
 .state{margin-top:auto;display:flex;justify-content:space-between;font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
