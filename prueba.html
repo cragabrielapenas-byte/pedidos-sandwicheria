@@ -273,6 +273,24 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 @keyframes flash{50%{box-shadow:0 0 0 6px var(--nuevo)}}
 @media (prefers-reduced-motion:reduce){.card.flash{animation:none;box-shadow:0 0 0 6px var(--nuevo)}}
 .card h3{margin:0;font-family:var(--f-display);font-size:30px;line-height:1.05;text-transform:uppercase}
+.card.hoy{border-color:#d62828;border-top-color:#d62828;box-shadow:0 0 0 3px rgba(214,40,40,.25)}
+.hoy-band{display:block;margin:-16px -16px 2px;padding:8px 12px;background:#d62828;color:#fff;font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:.06em;text-align:center;border-radius:0}
+.hoy-tag{color:#d62828;font-weight:800}
+.hoy-sw{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-weight:700;cursor:pointer;user-select:none}
+.hoy-sw input{position:absolute;opacity:0;width:1px;height:1px}
+.hoy-tr{width:44px;height:26px;border-radius:99px;background:#d8d3c8;position:relative;flex:none;transition:background .15s}
+.hoy-tr::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.hoy-sw input:checked+.hoy-tr{background:#d62828}.hoy-sw input:checked+.hoy-tr::after{left:21px}
+.hoy-sw input:checked~span:last-child{color:#d62828}
+.hoy-sw input:focus-visible+.hoy-tr{outline:3px solid var(--accent,#d62828);outline-offset:2px}
+/* Vista encargado: igual que la tablet, pero no se puede tocar nada de los pedidos */
+.enc-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#141310;color:#fff;border-radius:12px;padding:8px 8px 8px 16px;margin-bottom:12px;font-weight:700}
+.enc-sw{display:flex;gap:6px}
+.enc-sw a{color:#fff;text-decoration:none;border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:8px 14px;font-weight:800;min-height:44px;display:inline-flex;align-items:center}
+.enc-sw a.on{background:#fff;color:#141310;border-color:#fff}
+body.lectura .card,body.lectura .card .it{cursor:default}
+body.lectura #cards .card,body.lectura #env-cards .card,body.lectura #cards-listos .card{pointer-events:none}
+body.lectura #sound{display:none}
 .card .old{font-size:13px;font-weight:600;color:var(--danger);text-transform:uppercase;letter-spacing:.06em}
 .it{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:4px 10px 4px 4px;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;text-align:left;color:#141310;font-family:var(--f-display);font-weight:700;font-size:26px;text-transform:uppercase}
 .it .nom{flex:1;min-width:0;overflow-wrap:break-word;line-height:1.05;font-size:23px}
@@ -327,7 +345,7 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
   <div id="view-rec" hidden>
     <header class="top">
       <div class="brand">Envasado y Sandwichería<small>Panificadora Amsterdam · Recepción</small></div>
-      <div class="link"><a href="https://app.panaderiaamsterdam.com.uy/" class="lk-menu">☰ Menú Amsterdam</a> · Tablets: <a href="#tablet" class="lk-sand">🥪 Sandwichería</a> · <a href="#envasado" class="lk-env">📦 Envasado</a></div>
+      <div class="link"><a href="https://app.panaderiaamsterdam.com.uy/" class="lk-menu">☰ Menú Amsterdam</a> · Tablets: <a href="#encargado" class="lk-enc">👁 Encargados</a> · <a href="#tablet" class="lk-sand">🥪 Sandwichería</a> · <a href="#envasado" class="lk-env">📦 Envasado</a></div>
     </header>
     <div class="rec">
       <nav class="nav">
@@ -372,6 +390,7 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 
   <!-- ===== TABLET ===== -->
   <div id="view-tab" class="tab" hidden>
+    <div class="enc-bar" id="enc-bar" hidden><span>👁 Vista encargado · solo lectura</span><span class="enc-sw"><a href="#encargado" id="enc-sand">🥪 Sandwichería</a><a href="#encargado-envasado" id="enc-env">📦 Envasado</a></span></div>
     <div class="tab-head">
       <div class="tab-title"><b id="tab-sector">Sandwichería</b><span id="tab-date"></span></div>
       <div class="tab-btns">
@@ -524,9 +543,9 @@ function renderRec(){
       if(editId===p.id) return `<div class="editbox" data-box="${p.id}">
           <div class="editt">Editando pedido de las ${hora(p.enviado_at)}</div>
           ${campos("e"+p.id,editDraft,p.items.map(i=>i.producto),c)}
-          <div class="row-foot"><button class="btn ghost" data-editno>Cancelar</button><button class="btn primary" data-editok="${p.id}">Guardar cambios</button></div>
+          <div class="row-foot"><label class="hoy-sw"><input type="checkbox" data-edithoy${editHoy?" checked":""}><span class="hoy-tr"></span><span>⚡ Es para hoy</span></label><button class="btn ghost" data-editno>Cancelar</button><button class="btn primary" data-editok="${p.id}">Guardar cambios</button></div>
         </div>`;
-      return `<div class="sline"><span>Enviado ${hora(p.enviado_at)}${p.modificado?" · editado":""}: ${esc(txtItems(p.items))}${esParcial(p)?` · <b style="color:var(--parcial)">falta ${esc(txtItems(faltan(p)))}</b>`:""}</span>
+      return `<div class="sline"><span>${p.para_hoy?`<b class="hoy-tag">⚡ PARA HOY</b> `:""}Enviado ${hora(p.enviado_at)}${p.modificado?" · editado":""}: ${esc(txtItems(p.items))}${esParcial(p)?` · <b style="color:var(--parcial)">falta ${esc(txtItems(faltan(p)))}</b>`:""}</span>
         <span class="acts">${borrarId===p.id
           ?`¿Eliminar este pedido? <button class="lnk danger" data-delok="${p.id}">Sí, eliminar</button><button class="lnk" data-delno>No</button>`
           :`<button class="lnk" data-edit="${p.id}">Editar</button><button class="lnk danger" data-del="${p.id}">Eliminar</button>`}</span></div>`;
@@ -536,7 +555,7 @@ function renderRec(){
       ${enviados.length?`<div class="sent">${lineas}</div>`:""}
       ${editable?campos("q"+c.id,b,[],c):""}
       <div class="row-foot">${editable
-        ?`${nuevoOtro[c.id]?`<button class="btn ghost" data-cancel>Cancelar</button>`:""}<button class="btn primary" data-send>Enviar</button>`
+        ?`<label class="hoy-sw"><input type="checkbox" data-hoy${paraHoy[c.id]?" checked":""}><span class="hoy-tr"></span><span>⚡ Es para hoy</span></label>${nuevoOtro[c.id]?`<button class="btn ghost" data-cancel>Cancelar</button>`:""}<button class="btn primary" data-send>Enviar</button>`
         :`<button class="btn ghost" data-otro>Agregar otro pedido</button>`}</div>`;
     // nuevo pedido
     const bs=row.querySelector("[data-send]");
@@ -545,12 +564,14 @@ function renderRec(){
       const v=parseInt(inp.value,10);if(v>0)b[inp.dataset.p]=v;else delete b[inp.dataset.p];upd();}));
     upd();
     bs&&bs.addEventListener("click",()=>enviar(c,bs));
+    row.querySelector("[data-hoy]")?.addEventListener("change",e=>{paraHoy[c.id]=e.target.checked;});
     row.querySelector("[data-otro]")?.addEventListener("click",()=>{nuevoOtro[c.id]=true;renderRec();});
     row.querySelector("[data-cancel]")?.addEventListener("click",()=>{nuevoOtro[c.id]=false;borradores[c.id]={};renderRec();});
     // editar
     row.querySelectorAll("[data-edit]").forEach(x=>x.onclick=()=>{
       const p=pedidos.find(q=>q.id===+x.dataset.edit);editId=p.id;borrarId=null;
-      editDraft={};p.items.forEach(i=>editDraft[i.producto]=i.cantidad);renderRec();});
+      editDraft={};p.items.forEach(i=>editDraft[i.producto]=i.cantidad);editHoy=!!p.para_hoy;renderRec();});
+    row.querySelector("[data-edithoy]")?.addEventListener("change",e=>{editHoy=e.target.checked;});
     row.querySelectorAll(`[data-box] input`).forEach(inp=>inp.addEventListener("input",()=>{
       const v=parseInt(inp.value,10);if(v>0)editDraft[inp.dataset.p]=v;else delete editDraft[inp.dataset.p];}));
     row.querySelector("[data-editno]")?.addEventListener("click",()=>{editId=null;document.activeElement?.blur();renderRec();});
@@ -571,14 +592,16 @@ function renderRec(){
     pasados.forEach(x=>bloques[k].appendChild(x.row));
   });
 }
+// "Es para hoy": la mayoría de los pedidos son para el día siguiente; este switch marca los urgentes
+const paraHoy={};let editHoy=false;
 async function enviar(c,btn){
   const b=borradores[c.id];
   const items=prodsDe(c).filter(p=>b[p.nombre]).map(p=>({producto:p.nombre,cantidad:b[p.nombre]}));
   if(!items.length)return;
   btn.disabled=true;btn.textContent="Enviando…";
-  const {error}=await sb.from("sw_test_pedidos").insert({cliente_id:c.id,cliente:c.nombre,items,fecha_envio:fechaISO(),sector:secDe(c)});
+  const {error}=await sb.from("sw_test_pedidos").insert({cliente_id:c.id,cliente:c.nombre,items,fecha_envio:fechaISO(),sector:secDe(c),para_hoy:!!paraHoy[c.id]});
   if(error){toast("No se pudo enviar. Probá de nuevo.");btn.disabled=false;btn.textContent="Enviar";return;}
-  borradores[c.id]={};nuevoOtro[c.id]=false;document.activeElement?.blur();
+  borradores[c.id]={};nuevoOtro[c.id]=false;paraHoy[c.id]=false;document.activeElement?.blur();
   toast("Enviado: "+c.nombre);cargar();
 }
 async function guardarEdicion(id,btn){
@@ -590,7 +613,7 @@ async function guardarEdicion(id,btn){
   const antes={};p.items.forEach(i=>antes[i.producto]=i.cantidad);
   const items_listos=items.filter(i=>hechos(p).includes(i.producto)&&antes[i.producto]===i.cantidad).map(i=>i.producto);
   const cant_hechas=Object.fromEntries(Object.entries(parc(p)).filter(([k])=>items.some(i=>i.producto===k&&antes[k]===i.cantidad)));
-  const {error}=await sb.from("sw_test_pedidos").update({items,items_listos,cant_hechas,modificado:true,visto:false,estado:p.estado==="listo"?"prep":p.estado,updated_at:new Date().toISOString()}).eq("id",id);
+  const {error}=await sb.from("sw_test_pedidos").update({items,items_listos,cant_hechas,para_hoy:editHoy,modificado:true,visto:false,estado:p.estado==="listo"?"prep":p.estado,updated_at:new Date().toISOString()}).eq("id",id);
   if(error){toast("No se pudo guardar. Probá de nuevo.");btn.disabled=false;btn.textContent="Guardar cambios";return;}
   editId=null;document.activeElement?.blur();toast("Pedido actualizado: "+p.cliente);cargar();
 }
@@ -863,6 +886,7 @@ function sellos(p,upd){
   return s;
 }
 async function guardarPedido(p,upd,msg){
+  if(lectura)return;
   upd={...upd,...sellos(p,upd)};
   Object.assign(p,upd);renderTab();if(msg)toast(msg);
   const {error}=await sb.from("sw_test_pedidos").update({...upd,updated_at:new Date().toISOString()}).eq("id",p.id);
@@ -870,6 +894,7 @@ async function guardarPedido(p,upd,msg){
 }
 // Al pasar un pedido a Listo: ¿salió completo o faltó algo? (pantalla grande, botones grandes)
 function abrirCierre(p){
+  if(lectura)return;
   const ov=$("cierre"),cant={};
   p.items.forEach(i=>cant[i.producto]=i.cantidad);
   const paso=(html)=>{ov.innerHTML=`<div class="ci-box">${html}</div>`;ov.hidden=false;};
@@ -912,10 +937,10 @@ function abrirCierre(p){
 }
 function tarjeta(p,hoy){
   const card=document.createElement("div");
-  card.className="card "+claseEst(p)+(nrm(p.cliente).startsWith("LACTALES")?" lactal":"")+(p.visto?"":" flash");
+  card.className="card "+claseEst(p)+(nrm(p.cliente).startsWith("LACTALES")?" lactal":"")+(p.visto?"":" flash")+(p.para_hoy&&p.estado!=="listo"?" hoy":"");
   card.setAttribute("role","button");card.tabIndex=0;
   const h=hechos(p), f=faltan(p);
-  card.innerHTML=`${p.fecha_envio!==hoy?`<span class="old">Pendiente del ${new Date(p.fecha_envio+"T12:00").toLocaleDateString("es-UY",{weekday:"long",day:"numeric"})}</span>`:""}
+  card.innerHTML=`${p.para_hoy?`<span class="hoy-band">⚡ PARA HOY</span>`:""}${p.fecha_envio!==hoy?`<span class="old">Pendiente del ${new Date(p.fecha_envio+"T12:00").toLocaleDateString("es-UY",{weekday:"long",day:"numeric"})}</span>`:""}
     ${p.modificado?`<span class="mod${p.visto?" seen":""}">${p.visto?"Editado":"⚠ Modificado"}</span>`:""}
     ${esParcial(p)?`<span class="falta">Parcial · falta ${f.length}</span>`:""}
     <h3>${esc(p.cliente)}</h3>
@@ -958,7 +983,7 @@ function renderEnvTotal(delSector,hoy){
   const pend=delSector.filter(p=>p.estado!=="listo");
   const grupos={
     super:pend.filter(esSuper).sort((a,b)=>SUPERS.indexOf(nrm(a.cliente))-SUPERS.indexOf(nrm(b.cliente))||a.enviado_at.localeCompare(b.enviado_at)),
-    otros:pend.filter(p=>!esSuper(p)).sort((a,b)=>({nuevo:0,prep:1}[a.estado]-{nuevo:0,prep:1}[b.estado])||a.enviado_at.localeCompare(b.enviado_at))
+    otros:pend.filter(p=>!esSuper(p)).sort((a,b)=>(b.para_hoy?1:0)-(a.para_hoy?1:0)||({nuevo:0,prep:1}[a.estado]-{nuevo:0,prep:1}[b.estado])||a.enviado_at.localeCompare(b.enviado_at))
   };
   const lista=grupos[envVista];
   const max=envVista==="super"?3:4;
@@ -1013,7 +1038,7 @@ function renderTab(){
   $("totals").innerHTML=keys.length?keys.map(k=>`<div class="tot"><b>${tot[k]}</b><small>${esc(k)}</small></div>`).join("")
     :`<div class="tot"><b>0</b><small>Nada pendiente</small></div>`;
   const orden={nuevo:0,prep:1};
-  pendientes.sort((a,b)=>orden[a.estado]-orden[b.estado]||a.enviado_at.localeCompare(b.enviado_at));
+  pendientes.sort((a,b)=>(b.para_hoy?1:0)-(a.para_hoy?1:0)||orden[a.estado]-orden[b.estado]||a.enviado_at.localeCompare(b.enviado_at));
   const el=$("cards");el.innerHTML="";
   if(!pendientes.length)el.innerHTML=`<div class="empty">${listos.length?"¡Todo listo! No hay pedidos pendientes.":"Todavía no llegaron pedidos hoy."}</div>`;
   pendientes.forEach(p=>el.appendChild(tarjeta(p,hoy)));
@@ -1056,7 +1081,7 @@ function renderHistEnv(){
 $("btn-hist").onclick=()=>{verHist=!verHist;verListos=false;if(verHist){histDia=0;histData=null;cargarHist();}renderTab();};
 $("btn-hist-volver").onclick=()=>{verHist=false;renderTab();};
 function beep(){
-  if(!sonido||!ctx)return;
+  if(!sonido||!ctx||lectura)return;
   [0,.2,.4].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);
     g.gain.setValueAtTime(.35,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.15);
     o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.16);});
@@ -1086,19 +1111,23 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pantallaEn
 setInterval(pantallaEncendida,30000);
 
 /* ================= MODO ================= */
-let modo,sectorTab="sandwicheria";
+let modo,sectorTab="sandwicheria",lectura=false;
 // Si la app instalada en la tablet de Envasado se abre en #tablet, vuelve a Envasado
 const instalada=matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
 try{if(instalada&&location.hash==="#tablet"&&localStorage.getItem("vistaTablet")==="envasado")history.replaceState(null,"","#envasado");}catch(_){}
 function aplicarModo(){
   const h=location.hash;
-  modo=(h==="#tablet"||h==="#envasado")?"tablet":"rec";
-  sectorTab=h==="#envasado"?"envasado":"sandwicheria";
-  if(modo==="tablet"){try{localStorage.setItem("vistaTablet",sectorTab);}catch(_){}}
+  lectura=h==="#encargado"||h==="#encargado-envasado";
+  modo=(h==="#tablet"||h==="#envasado"||lectura)?"tablet":"rec";
+  sectorTab=(h==="#envasado"||h==="#encargado-envasado")?"envasado":"sandwicheria";
+  if(modo==="tablet"&&!lectura){try{localStorage.setItem("vistaTablet",sectorTab);}catch(_){}}
+  document.body.classList.toggle("lectura",lectura);
+  $("enc-bar").hidden=!lectura;
+  $("enc-sand").classList.toggle("on",lectura&&sectorTab==="sandwicheria");$("enc-env").classList.toggle("on",lectura&&sectorTab==="envasado");
   document.body.classList.toggle("tablet",modo==="tablet");
   document.body.classList.toggle("env",modo==="tablet"&&sectorTab==="envasado");
   document.body.classList.toggle("sand",modo==="tablet"&&sectorTab==="sandwicheria");
-  document.title=modo==="tablet"?SECTORES[sectorTab].nombre+" · Amsterdam":"Pedidos · Amsterdam";
+  document.title=modo==="tablet"?(lectura?"Encargado · ":"")+SECTORES[sectorTab].nombre+" · Amsterdam":"Pedidos · Amsterdam";
   verListos=false;verHist=false;
   $("view-tab").hidden=modo!=="tablet";$("view-rec").hidden=modo==="tablet";
   render();
