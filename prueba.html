@@ -892,16 +892,12 @@ function abrirCierre(p){
     const pintar=()=>{$("ci-res").textContent=resumen();
       ov.querySelectorAll(".ci-row").forEach(r=>{const i=p.items[+r.dataset.n];r.classList.toggle("baja",cant[i.producto]<i.cantidad);});};
     ov.querySelectorAll(".ci-row").forEach(r=>{
-      const i=p.items[+r.dataset.n],inp=r.querySelector(".ci-in"),paso=i.cantidad>20?5:1;
+      const i=p.items[+r.dataset.n],inp=r.querySelector(".ci-in");
       const fijar=v=>{v=Math.max(0,Math.min(i.cantidad,Math.round(+v||0)));cant[i.producto]=v;inp.value=v;pintar();};
       inp.oninput=()=>{if(inp.value!=="")fijar(inp.value);};
       inp.onblur=()=>fijar(inp.value);
-      r.querySelectorAll(".ci-pm").forEach(b=>{let t=null,iv=null;
-        const uno=()=>fijar(cant[i.producto]+ (+b.dataset.d)*paso);
-        const parar=()=>{clearTimeout(t);clearInterval(iv);};
-        b.onpointerdown=e=>{e.preventDefault();uno();t=setTimeout(()=>{iv=setInterval(uno,120);},450);};
-        b.onpointerup=b.onpointerleave=b.onpointercancel=parar;
-      });
+      // − y + de a uno, con un toque simple (sin "dejar apretado"): arranca en lo pedido y nunca pasa de ahí
+      r.querySelectorAll(".ci-pm").forEach(b=>{b.onclick=e=>{e.preventDefault();fijar(cant[i.producto]+(+b.dataset.d));};});
     });
     pintar();
     $("ci-back").onclick=pregunta;
