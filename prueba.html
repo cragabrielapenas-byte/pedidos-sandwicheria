@@ -301,6 +301,7 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 body.lectura .card,body.lectura .card .it{cursor:default}
 body.lectura #cards .card,body.lectura #env-cards .card,body.lectura #cards-listos .card{pointer-events:none}
 body.lectura #sound{display:none}
+body.lectura #plan,body.lectura [data-sec="cfg"]{display:none!important}
 .card .old{font-size:13px;font-weight:600;color:var(--danger);text-transform:uppercase;letter-spacing:.06em}
 .it{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:4px 10px 4px 4px;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;text-align:left;color:#141310;font-family:var(--f-display);font-weight:700;font-size:26px;text-transform:uppercase}
 .it .nom{flex:1;min-width:0;overflow-wrap:break-word;line-height:1.05;font-size:23px}
@@ -553,7 +554,7 @@ function renderRec(){
   const filas=[];
   clientes.forEach(c=>{
     const enviados=pedidos.filter(p=>p.cliente_id===c.id&&p.fecha_envio===hoy);
-    const editable=!enviados.length||nuevoOtro[c.id];
+    const editable=!lectura&&(!enviados.length||nuevoOtro[c.id]);
     const b=borradores[c.id]||(borradores[c.id]={});
     const row=document.createElement("div");
     // estado del cliente hoy: el menos avanzado de sus pedidos
@@ -567,7 +568,7 @@ function renderRec(){
           <div class="row-foot"><label class="hoy-sw"><input type="checkbox" data-edithoy${editHoy?" checked":""}><span class="hoy-tr"></span><span>⚡ Es para hoy</span></label><button class="btn ghost" data-editno>Cancelar</button><button class="btn primary" data-editok="${p.id}">Guardar cambios</button></div>
         </div>`;
       return `<div class="sline"><span>${p.para_hoy?`<b class="hoy-tag">⚡ PARA HOY</b> `:""}Enviado ${hora(p.enviado_at)}${p.modificado?" · editado":""}: ${esc(txtItems(p.items))}${esParcial(p)?` · <b style="color:var(--parcial)">falta ${esc(txtItems(faltan(p)))}</b>`:""}</span>
-        <span class="acts">${borrarId===p.id
+        <span class="acts">${lectura?"":borrarId===p.id
           ?`¿Eliminar este pedido? <button class="lnk danger" data-delok="${p.id}">Sí, eliminar</button><button class="lnk" data-delno>No</button>`
           :`<button class="lnk" data-edit="${p.id}">Editar</button><button class="lnk danger" data-del="${p.id}">Eliminar</button>`}</span></div>`;
     }).join("");
@@ -575,9 +576,9 @@ function renderRec(){
       <span class="chips">${enviados.map(p=>`<span class="chip ${claseEst(p)}">${etiqueta(p)}</span>`).join("")}</span></div>
       ${enviados.length?`<div class="sent">${lineas}</div>`:""}
       ${editable?campos("q"+c.id,b,[],c):""}
-      <div class="row-foot">${editable
+      ${lectura?"":`<div class="row-foot">${editable
         ?`<label class="hoy-sw"><input type="checkbox" data-hoy${paraHoy[c.id]?" checked":""}><span class="hoy-tr"></span><span>⚡ Es para hoy</span></label>${nuevoOtro[c.id]?`<button class="btn ghost" data-cancel>Cancelar</button>`:""}<button class="btn primary" data-send>Enviar</button>`
-        :`<button class="btn ghost" data-otro>Agregar otro pedido</button>`}</div>`;
+        :`<button class="btn ghost" data-otro>Agregar otro pedido</button>`}</div>`}`;
     // nuevo pedido
     const bs=row.querySelector("[data-send]");
     const upd=()=>{if(bs)bs.disabled=!Object.keys(b).length;};
@@ -616,6 +617,7 @@ function renderRec(){
 // "Es para hoy": la mayoría de los pedidos son para el día siguiente; este switch marca los urgentes
 const paraHoy={};let editHoy=false;
 async function enviar(c,btn){
+  if(lectura)return;
   const b=borradores[c.id];
   const items=prodsDe(c).filter(p=>b[p.nombre]).map(p=>({producto:p.nombre,cantidad:b[p.nombre]}));
   if(!items.length)return;
@@ -864,6 +866,7 @@ function avisoDuplicado(prev){
   };
 }
 async function enviarPlan(btn){
+  if(lectura)return;
   const aEnviar=plan.peds.filter(p=>p.items.some(([,q])=>q>0));
   if(!aEnviar.length)return;
   const txt=btn.textContent;btn.disabled=true;btn.textContent="Enviando…";
@@ -1173,7 +1176,7 @@ function pintarBarra(h){
   const b=$("u-bar");b.hidden=!usuario;if(!usuario){b.innerHTML="";return;}
   const P=usuario.perm;
   const vistas=[P.rec&&["","📋 Recepción"],P.sand&&["#encargado","🥪 Sandwichería"],P.env&&["#encargado-envasado","📦 Envasado"]].filter(Boolean);
-  b.innerHTML=`<span>👤 ${esc(usuario.name)}${P.lectura&&modo==="tablet"?'<span class="u-ro">Solo lectura</span>':""}</span>
+  b.innerHTML=`<span>👤 ${esc(usuario.name)}${P.lectura?'<span class="u-ro">Solo lectura</span>':""}</span>
     <span class="u-nav">${vistas.length>1?vistas.map(([k,t])=>`<a href="${k||"#"}" class="${k===h?"on":""}">${t}</a>`).join(""):""}<a class="u-sec" href="https://app.panaderiaamsterdam.com.uy/">☰ Portal</a><button class="u-sec" id="u-salir" type="button">Salir</button></span>`;
   $("u-salir").onclick=salir;
 }
@@ -1193,7 +1196,8 @@ function aplicarModo(){
   const vistaUsuario=h==="#encargado"||h==="#encargado-envasado";
   if(vistaUsuario&&!usuario){mostrarLogin();return;}
   $("login").hidden=true;
-  lectura=vistaUsuario&&usuario.perm.lectura;
+  // "solo lectura" vale para todo lo que el usuario ve: Recepción, Sandwichería y Envasado
+  lectura=!!usuario&&usuario.perm.lectura;
   modo=(h==="#tablet"||h==="#envasado"||vistaUsuario)?"tablet":"rec";
   sectorTab=(h==="#envasado"||h==="#encargado-envasado")?"envasado":"sandwicheria";
   if(modo==="tablet"&&!vistaUsuario){try{localStorage.setItem("vistaTablet",sectorTab);}catch(_){}}

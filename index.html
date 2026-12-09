@@ -283,14 +283,25 @@ body.env .tab-title b{color:var(--s-env)} body.sand .tab-title b{color:var(--s-s
 .hoy-sw input:checked+.hoy-tr{background:#d62828}.hoy-sw input:checked+.hoy-tr::after{left:21px}
 .hoy-sw input:checked~span:last-child{color:#d62828}
 .hoy-sw input:focus-visible+.hoy-tr{outline:3px solid var(--accent,#d62828);outline-offset:2px}
-/* Vista encargado: igual que la tablet, pero no se puede tocar nada de los pedidos */
-.enc-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#141310;color:#fff;border-radius:12px;padding:8px 8px 8px 16px;margin-bottom:12px;font-weight:700}
-.enc-sw{display:flex;gap:6px}
-.enc-sw a{color:#fff;text-decoration:none;border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:8px 14px;font-weight:800;min-height:44px;display:inline-flex;align-items:center}
-.enc-sw a.on{background:#fff;color:#141310;border-color:#fff}
+/* Usuarios del portal: barra con nombre y vistas habilitadas; "solo lectura" no deja tocar los pedidos */
+.u-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#141310;color:#fff;border-radius:12px;padding:8px 8px 8px 16px;margin-bottom:12px;font-weight:700}
+.u-ro{background:#fff;color:#141310;border-radius:99px;padding:2px 10px;font-size:12px;letter-spacing:.04em;margin-left:6px;text-transform:uppercase}
+.u-nav{display:flex;gap:6px;flex-wrap:wrap}
+.u-nav a,.u-nav button{color:#fff;text-decoration:none;border:2px solid rgba(255,255,255,.35);background:none;border-radius:10px;padding:8px 14px;font:inherit;font-weight:800;min-height:44px;display:inline-flex;align-items:center;cursor:pointer}
+.u-nav a.on{background:#fff;color:#141310;border-color:#fff}
+.u-nav .u-sec{border-color:transparent;font-weight:600;opacity:.85}
+.login{min-height:70vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.login-box{background:var(--surface,#fff);border:1px solid var(--line);border-radius:16px;padding:28px;width:100%;max-width:380px;display:grid;grid-gap:8px;box-shadow:0 10px 30px rgba(20,19,16,.08)}
+.login-t{font-family:var(--f-display);font-weight:800;font-size:30px;text-transform:uppercase;line-height:1}
+.login-box p{margin:0 0 8px;color:var(--muted)}
+.login-box label{font-weight:700;font-size:13px;margin-top:4px}
+.login-box input{font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;min-height:46px}
+.login-msg{color:var(--danger);font-weight:600;min-height:1.2em}
+.login-alt{text-align:center;font-size:14px;color:var(--muted);margin-top:4px}
 body.lectura .card,body.lectura .card .it{cursor:default}
 body.lectura #cards .card,body.lectura #env-cards .card,body.lectura #cards-listos .card{pointer-events:none}
 body.lectura #sound{display:none}
+body.lectura #plan,body.lectura [data-sec="cfg"]{display:none!important}
 .card .old{font-size:13px;font-weight:600;color:var(--danger);text-transform:uppercase;letter-spacing:.06em}
 .it{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:4px 10px 4px 4px;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;text-align:left;color:#141310;font-family:var(--f-display);font-weight:700;font-size:26px;text-transform:uppercase}
 .it .nom{flex:1;min-width:0;overflow-wrap:break-word;line-height:1.05;font-size:23px}
@@ -334,6 +345,18 @@ body.lectura #sound{display:none}
 <body>
 <div class="wrap">
   <div class="banner" id="err" hidden></div>
+  <div class="u-bar" id="u-bar" hidden></div>
+  <div class="login" id="login" hidden>
+    <form class="login-box" id="login-f" autocomplete="on">
+      <div class="login-t">Envasado y Sandwichería</div>
+      <p>Ingresá con tu usuario del portal de Amsterdam.</p>
+      <label for="lg-u">Usuario</label><input id="lg-u" autocapitalize="none" autocomplete="username" required>
+      <label for="lg-p">Contraseña</label><input id="lg-p" type="password" autocomplete="current-password" required>
+      <div class="login-msg" id="lg-msg"></div>
+      <button class="btn primary" id="lg-ok">Entrar</button>
+      <a href="https://app.panaderiaamsterdam.com.uy/" class="login-alt">O entrá desde el portal de Amsterdam</a>
+    </form>
+  </div>
 
   <!-- ===== RECEPCIÓN ===== -->
   <div id="view-rec" hidden>
@@ -384,7 +407,6 @@ body.lectura #sound{display:none}
 
   <!-- ===== TABLET ===== -->
   <div id="view-tab" class="tab" hidden>
-    <div class="enc-bar" id="enc-bar" hidden><span>👁 Vista encargado · solo lectura</span><span class="enc-sw"><a href="#encargado" id="enc-sand">🥪 Sandwichería</a><a href="#encargado-envasado" id="enc-env">📦 Envasado</a></span></div>
     <div class="tab-head">
       <div class="tab-title"><b id="tab-sector">Sandwichería</b><span id="tab-date"></span></div>
       <div class="tab-btns">
@@ -526,7 +548,7 @@ function renderRec(){
   const filas=[];
   clientes.forEach(c=>{
     const enviados=pedidos.filter(p=>p.cliente_id===c.id&&p.fecha_envio===hoy);
-    const editable=!enviados.length||nuevoOtro[c.id];
+    const editable=!lectura&&(!enviados.length||nuevoOtro[c.id]);
     const b=borradores[c.id]||(borradores[c.id]={});
     const row=document.createElement("div");
     // estado del cliente hoy: el menos avanzado de sus pedidos
@@ -540,7 +562,7 @@ function renderRec(){
           <div class="row-foot"><label class="hoy-sw"><input type="checkbox" data-edithoy${editHoy?" checked":""}><span class="hoy-tr"></span><span>⚡ Es para hoy</span></label><button class="btn ghost" data-editno>Cancelar</button><button class="btn primary" data-editok="${p.id}">Guardar cambios</button></div>
         </div>`;
       return `<div class="sline"><span>${p.para_hoy?`<b class="hoy-tag">⚡ PARA HOY</b> `:""}Enviado ${hora(p.enviado_at)}${p.modificado?" · editado":""}: ${esc(txtItems(p.items))}${esParcial(p)?` · <b style="color:var(--parcial)">falta ${esc(txtItems(faltan(p)))}</b>`:""}</span>
-        <span class="acts">${borrarId===p.id
+        <span class="acts">${lectura?"":borrarId===p.id
           ?`¿Eliminar este pedido? <button class="lnk danger" data-delok="${p.id}">Sí, eliminar</button><button class="lnk" data-delno>No</button>`
           :`<button class="lnk" data-edit="${p.id}">Editar</button><button class="lnk danger" data-del="${p.id}">Eliminar</button>`}</span></div>`;
     }).join("");
@@ -548,9 +570,9 @@ function renderRec(){
       <span class="chips">${enviados.map(p=>`<span class="chip ${claseEst(p)}">${etiqueta(p)}</span>`).join("")}</span></div>
       ${enviados.length?`<div class="sent">${lineas}</div>`:""}
       ${editable?campos("q"+c.id,b,[],c):""}
-      <div class="row-foot">${editable
+      ${lectura?"":`<div class="row-foot">${editable
         ?`<label class="hoy-sw"><input type="checkbox" data-hoy${paraHoy[c.id]?" checked":""}><span class="hoy-tr"></span><span>⚡ Es para hoy</span></label>${nuevoOtro[c.id]?`<button class="btn ghost" data-cancel>Cancelar</button>`:""}<button class="btn primary" data-send>Enviar</button>`
-        :`<button class="btn ghost" data-otro>Agregar otro pedido</button>`}</div>`;
+        :`<button class="btn ghost" data-otro>Agregar otro pedido</button>`}</div>`}`;
     // nuevo pedido
     const bs=row.querySelector("[data-send]");
     const upd=()=>{if(bs)bs.disabled=!Object.keys(b).length;};
@@ -589,6 +611,7 @@ function renderRec(){
 // "Es para hoy": la mayoría de los pedidos son para el día siguiente; este switch marca los urgentes
 const paraHoy={};let editHoy=false;
 async function enviar(c,btn){
+  if(lectura)return;
   const b=borradores[c.id];
   const items=prodsDe(c).filter(p=>b[p.nombre]).map(p=>({producto:p.nombre,cantidad:b[p.nombre]}));
   if(!items.length)return;
@@ -837,6 +860,7 @@ function avisoDuplicado(prev){
   };
 }
 async function enviarPlan(btn){
+  if(lectura)return;
   const aEnviar=plan.peds.filter(p=>p.items.some(([,q])=>q>0));
   if(!aEnviar.length)return;
   const txt=btn.textContent;btn.disabled=true;btn.textContent="Enviando…";
@@ -1106,22 +1130,77 @@ setInterval(pantallaEncendida,30000);
 
 /* ================= MODO ================= */
 let modo,sectorTab="sandwicheria",lectura=false;
+// ---------- Usuarios del portal de Amsterdam (app.panaderiaamsterdam.com.uy) ----------
+// En el portal, am_users.apps.pedidos dice qué ve cada persona: {rec,sand,env,lectura} (true = todo, como antes).
+// Las tablets de planta (#tablet, #envasado) y la PC de Recepción siguen funcionando sin usuario.
+let usuario=null;
+function permDe(apps){const v=apps&&apps.pedidos;if(!v)return null;
+  if(v===true)return {rec:true,sand:true,env:true,lectura:false};
+  if(typeof v!=="object")return null;
+  return {rec:!!v.rec,sand:!!v.sand,env:!!v.env,lectura:!!v.lectura};}
+function tokenNuevo(){const a=new Uint8Array(24);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");}
+async function iniciarSesion(){
+  let s=null;const m=location.hash.match(/^#sso=([^.]+)\.(.+)$/);
+  if(m){s={id:m[1],t:m[2]};history.replaceState(null,"",location.pathname+location.search);}
+  else{try{s=JSON.parse(localStorage.getItem("sesion")||"null");}catch(_){}}
+  if(!s||!s.id||!s.t)return;
+  const {data}=await sb.from("am_users").select("id,name,apps,active").eq("id",s.id).eq("sso_token",s.t).eq("active",true).maybeSingle();
+  const perm=data&&permDe(data.apps);
+  if(!perm||!(perm.rec||perm.sand||perm.env)){try{localStorage.removeItem("sesion");}catch(_){}return;}
+  usuario={id:data.id,name:data.name,perm};try{localStorage.setItem("sesion",JSON.stringify(s));}catch(_){}
+}
+function salir(){usuario=null;try{localStorage.removeItem("sesion");}catch(_){}history.replaceState(null,"","#encargado");aplicarModo();}
+function mostrarLogin(){$("view-rec").hidden=true;$("view-tab").hidden=true;$("u-bar").hidden=true;$("login").hidden=false;document.body.classList.remove("tablet","env","sand","lectura");document.title="Entrar · Amsterdam";}
+$("login-f").onsubmit=async e=>{
+  e.preventDefault();const u=$("lg-u").value.trim().toLowerCase(),p=$("lg-p").value,b=$("lg-ok"),msg=$("lg-msg");
+  if(!u||!p)return;b.disabled=true;msg.textContent="";
+  const {data,error}=await sb.from("am_users").select("id,name,apps,active,sso_token,sso_exp").ilike("email",u).eq("password",p).eq("active",true).maybeSingle();
+  b.disabled=false;
+  if(error||!data){msg.textContent="Usuario o contraseña incorrectos.";return;}
+  const perm=permDe(data.apps);
+  if(!perm||!(perm.rec||perm.sand||perm.env)){msg.textContent="Tu usuario no tiene acceso a Envasado y Sandwichería. Pedí que te lo habiliten en el portal.";return;}
+  let t=data.sso_token;
+  if(!t||!data.sso_exp||new Date(data.sso_exp)<new Date(Date.now()+864e5)){t=tokenNuevo();
+    const r=await sb.from("am_users").update({sso_token:t,sso_exp:new Date(Date.now()+30*864e5).toISOString()}).eq("id",data.id);
+    if(r.error){msg.textContent="No se pudo entrar. Probá de nuevo.";return;}}
+  try{localStorage.setItem("sesion",JSON.stringify({id:data.id,t}));}catch(_){}
+  usuario={id:data.id,name:data.name,perm};$("lg-p").value="";aplicarModo();
+};
+function pintarBarra(h){
+  const b=$("u-bar");b.hidden=!usuario;if(!usuario){b.innerHTML="";return;}
+  const P=usuario.perm;
+  const vistas=[P.rec&&["","📋 Recepción"],P.sand&&["#encargado","🥪 Sandwichería"],P.env&&["#encargado-envasado","📦 Envasado"]].filter(Boolean);
+  b.innerHTML=`<span>👤 ${esc(usuario.name)}${P.lectura?'<span class="u-ro">Solo lectura</span>':""}</span>
+    <span class="u-nav">${vistas.length>1?vistas.map(([k,t])=>`<a href="${k||"#"}" class="${k===h?"on":""}">${t}</a>`).join(""):""}<a class="u-sec" href="https://app.panaderiaamsterdam.com.uy/">☰ Portal</a><button class="u-sec" id="u-salir" type="button">Salir</button></span>`;
+  $("u-salir").onclick=salir;
+}
 // Si la app instalada en la tablet de Envasado se abre en #tablet, vuelve a Envasado
 const instalada=matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
 try{if(instalada&&location.hash==="#tablet"&&localStorage.getItem("vistaTablet")==="envasado")history.replaceState(null,"","#envasado");}catch(_){}
 function aplicarModo(){
-  const h=location.hash;
-  lectura=h==="#encargado"||h==="#encargado-envasado";
-  modo=(h==="#tablet"||h==="#envasado"||lectura)?"tablet":"rec";
+  let h=location.hash==="#"?"":location.hash;
+  if(usuario){
+    // con usuario: solo las vistas que tiene habilitadas en el portal
+    const P=usuario.perm;
+    if(h==="#tablet")h="#encargado";else if(h==="#envasado")h="#encargado-envasado";
+    const ok={"":P.rec,"#encargado":P.sand,"#encargado-envasado":P.env};
+    if(!ok[h])h=P.rec?"":P.sand?"#encargado":"#encargado-envasado";
+    if((location.hash==="#"?"":location.hash)!==h)history.replaceState(null,"",h||(location.pathname+location.search));
+  }
+  const vistaUsuario=h==="#encargado"||h==="#encargado-envasado";
+  if(vistaUsuario&&!usuario){mostrarLogin();return;}
+  $("login").hidden=true;
+  // "solo lectura" vale para todo lo que el usuario ve: Recepción, Sandwichería y Envasado
+  lectura=!!usuario&&usuario.perm.lectura;
+  modo=(h==="#tablet"||h==="#envasado"||vistaUsuario)?"tablet":"rec";
   sectorTab=(h==="#envasado"||h==="#encargado-envasado")?"envasado":"sandwicheria";
-  if(modo==="tablet"&&!lectura){try{localStorage.setItem("vistaTablet",sectorTab);}catch(_){}}
+  if(modo==="tablet"&&!vistaUsuario){try{localStorage.setItem("vistaTablet",sectorTab);}catch(_){}}
   document.body.classList.toggle("lectura",lectura);
-  $("enc-bar").hidden=!lectura;
-  $("enc-sand").classList.toggle("on",lectura&&sectorTab==="sandwicheria");$("enc-env").classList.toggle("on",lectura&&sectorTab==="envasado");
+  pintarBarra(h);
   document.body.classList.toggle("tablet",modo==="tablet");
   document.body.classList.toggle("env",modo==="tablet"&&sectorTab==="envasado");
   document.body.classList.toggle("sand",modo==="tablet"&&sectorTab==="sandwicheria");
-  document.title=modo==="tablet"?(lectura?"Encargado · ":"")+SECTORES[sectorTab].nombre+" · Amsterdam":"Pedidos · Amsterdam";
+  document.title=modo==="tablet"?SECTORES[sectorTab].nombre+" · Amsterdam":"Pedidos · Amsterdam";
   verListos=false;verHist=false;
   $("view-tab").hidden=modo!=="tablet";$("view-rec").hidden=modo==="tablet";
   render();
@@ -1131,7 +1210,7 @@ function render(){
   if(sec==="pedidos")renderRec();else if(sec==="hist")renderHist();else renderCfg();
 }
 window.addEventListener("hashchange",aplicarModo);
-aplicarModo();cargar();pantallaEncendida();
+iniciarSesion().catch(()=>{}).then(aplicarModo);cargar();pantallaEncendida();
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
